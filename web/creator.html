@@ -11,10 +11,11 @@
   <link rel="stylesheet" href="/style.css?v=93">
   <link rel="stylesheet" href="/creator.css?v=92">
   <link rel="stylesheet" href="/themes.css?v=1">
-  <link rel="stylesheet" href="/board.css?v=1">
-  <script src="/enter.js?v=1"></script>
+  <link rel="stylesheet" href="/board.css?v=12">
+  <script src="/enter.js?v=2"></script>
 </head>
 <body class="portal youth">
+  <a class="back-arrow" href="/" aria-label="Back to the demo cards" title="Back to the demo cards">←</a>
   <div class="y-night" aria-hidden="true"><canvas id="sky"></canvas></div>
   <header class="topbar">
     <div class="brand-mark">Liwa <span id="brand-sub">Young creators</span></div>
@@ -40,13 +41,21 @@
     <main id="main"></main>
   </div>
   <nav class="dock" aria-label="Sections"><div id="nav"></div></nav>
-  <section id="chat" class="y-chatbox" role="dialog" hidden></section>
-  <button type="button" id="chat-btn" class="y-chat-btn" aria-expanded="false" aria-controls="chat" hidden><b id="chat-count" class="y-count"></b></button>
+  <section id="sheet" class="sheet" aria-label="Section" hidden>
+    <div class="sheet-scrim" aria-hidden="true"></div>
+    <article class="book">
+      <header class="sheet-bar">
+        <button type="button" id="sheet-back" class="sheet-back"></button>
+        <nav id="sheet-tabs" class="y-tabs" aria-label="In this section" hidden></nav>
+      </header>
+      <main id="sheet-main" class="sheet-main"></main>
+    </article>
+  </section>
   <script src="/api.js?v=91"></script>
   <script src="/creator-ui.js?v=70"></script>
   <script src="/creator-chrome.js?v=91"></script>
-  <script src="/board.js?v=1"></script>
+  <script src="/board.js?v=2"></script>
   <script src="/puzzle.js?v=82"></script>
-  <script src="/creator.js?v=92"></script>
+  <script src="/creator.js?v=100"></script>
 </body>
 </html>

@@ -8,6 +8,9 @@ const TOPICS = ["farming", "dates", "water", "crafts", "family_history", "camels
 const AREAS = ["liwa", "madinat_zayed", "ghayathi", "ruwais", "mirfa", "sila", "delma", "other"];
 const opts = (list) => list.map((k) => [k, label(k)]);
 
+let PENDING_THREAD = null; // a conversation to open on the messages page
+const openThread = (id) => { PENDING_THREAD = id; go("messages"); };
+
 let ME = null;      // account
 let PROFILE = null; // student profile
 
@@ -24,6 +27,7 @@ const SECTIONS = {
   internships: () => [t("Internships", "التدريب"), t("Explore", "استكشف"), t("Paid placements with farms, families and guides across Al Dhafra, many funded by the festival committee.", "تدريب مدفوع مع المزارع والعائلات والمرشدين في الظفرة، وكثير منه بتمويل من لجنة المهرجان.")],
   ambassador: () => [t("Youth Ambassadors", "سفراء الشباب"), t("Meet the creators", "تعرّف على المبدعين"), t("Ambassadors lead the young people of their area: they welcome new creators, endorse students and mentor interns.", "يقود السفراء شباب منطقتهم: يرحبون بالمبدعين الجدد، ويزكّون الطلاب، ويرشدون المتدربين.")],
   creators: () => [t("Creators", "المبدعون"), t("Meet the creators", "تعرّف على المبدعين"), t("See what other young people in Al Dhafra are making.", "شاهد ما يصنعه شباب الظفرة الآخرون.")],
+  messages: () => [t("Messages", "الرسائل"), t("Messages", "الرسائل"), t("Your chats with the businesses you work with.", "محادثاتك مع المشاريع التي تعمل معها.")],
   profile: () => [t("Profile", "الملف"), t("Your profile", "ملفك الشخصي"), t("What businesses see when they look for a creator.", "ما تراه المشاريع عند البحث عن صانع محتوى.")],
 };
 // The bottom navigation: [icon and main section, name, sections shown as tabs at the top of the page].
@@ -73,6 +77,34 @@ function nextFor(c) {
   if (c.status === "changes_requested") return t(`${biz} asked for changes`, `${biz} طلب تعديلات`);
   if (c.status === "approved" && !c.my_rating) return t(`Rate your work with ${biz}`, `قيّم عملك مع ${biz}`);
   return null;
+}
+
+// Floating stickers around the avatar (drawn in SVG, so they stay sharp at any size).
+const STICKERS = [
+  ["p-s1", `<svg viewBox="0 0 40 40"><path d="M20 2l5.3 11.6 12.7 1.4-9.5 8.6 2.7 12.5L20 29.6 8.8 36.1l2.7-12.5L2 15l12.7-1.4z" fill="#ffd45c" stroke="#1d1a16" stroke-width="2.2" stroke-linejoin="round"/></svg>`],
+  ["p-s2", `<svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="28" fill="#1d1a16"/><circle cx="30" cy="30" r="20" fill="none" stroke="#3a3530" stroke-width="1.4"/><circle cx="30" cy="30" r="9" fill="#ff8a3d"/><circle cx="30" cy="30" r="2" fill="#1d1a16"/></svg>`],
+  ["p-s3", `<svg viewBox="0 0 64 40"><ellipse cx="22" cy="20" rx="18" ry="16" fill="#fff8ea" stroke="#1d1a16" stroke-width="2.2"/><ellipse cx="44" cy="20" rx="18" ry="16" fill="#fff8ea" stroke="#1d1a16" stroke-width="2.2"/><circle cx="24" cy="22" r="6.5" fill="#1d1a16"/><circle cx="46" cy="22" r="6.5" fill="#1d1a16"/></svg>`],
+  ["p-s4", `<svg viewBox="0 0 40 60"><rect x="15" y="4" width="10" height="52" rx="5" fill="#3f8f4f" stroke="#1d1a16" stroke-width="2"/><path d="M15 30h-8c-4 0-4-10-1-12M25 22h8c4 0 4 10 1 12" fill="none" stroke="#3f8f4f" stroke-width="9" stroke-linecap="round"/><path d="M15 30h-8c-4 0-4-10-1-12M25 22h8c4 0 4 10 1 12" fill="none" stroke="#1d1a16" stroke-width="1.6" stroke-linecap="round"/></svg>`],
+  ["p-s5", `<svg viewBox="0 0 60 60"><circle cx="22" cy="30" r="14" fill="#8a4a1c" stroke="#1d1a16" stroke-width="2.2"/><circle cx="42" cy="22" r="12" fill="#a85d28" stroke="#1d1a16" stroke-width="2.2"/><circle cx="40" cy="44" r="11" fill="#7a3c14" stroke="#1d1a16" stroke-width="2.2"/></svg>`],
+  ["p-s6", `<svg viewBox="0 0 40 36"><path d="M20 33C6 22 2 14 8 8c4-4 9-2 12 2 3-4 8-6 12-2 6 6 2 14-8 25z" fill="#ff5a4a" stroke="#1d1a16" stroke-width="2.2" stroke-linejoin="round"/></svg>`],
+];
+function profileHero(pic, photo) {
+  const first = firstName();
+  const handle = "@" + (first.toLowerCase().replace(/[^a-z0-9]/g, "") || "creator");
+  const stat = (n, text) => div("p-stat", el("b", {}, num(n)), el("span", {}, text));
+  const pill = (text, tone) => el("span", { class: "p-pill " + tone }, text);
+  return el("section", { class: "p-hero", "aria-label": t("Your profile", "ملفك الشخصي") },
+    el("div", { class: "p-stickers", "aria-hidden": "true" }, STICKERS.map(([cls, svg]) => { const s = el("span", { class: "p-stk " + cls }); s.innerHTML = svg; return s; })),
+    div("p-avatar", pic),
+    el("h1", { class: "p-name" }, t("Hi, " + first, "أهلاً " + first)),
+    p("p-handle", handle),
+    div("p-pills", pill(label(PROFILE.education_level) || t("Young creator", "صانع شاب"), "y"),
+      PROFILE.institution_name ? pill(PROFILE.institution_name, "o") : null,
+      pill(PROFILE.home_area ? label(PROFILE.home_area) : t("Al Dhafra", "الظفرة"), "w")),
+    PROFILE.bio_en ? p("p-bio", user(PROFILE.bio_en)) : p("p-bio", t("Add a short bio below so businesses can get to know you.", "أضف نبذة قصيرة أدناه ليتعرف عليك المشاريع.")),
+    div("p-stats", stat(PROFILE.skills.length, t("skills", "مهارات")), stat(PROFILE.platforms.length, t("platforms", "منصات")), stat(PROFILE.languages.length, t("languages", "لغات"))),
+    div("p-actions", el("button", { type: "button", class: "p-btn light", onclick: () => document.getElementById("about")?.scrollIntoView({ behavior: "smooth", block: "start" }) }, t("Edit profile", "تعديل الملف")),
+      photo));
 }
 
 const views = {
@@ -445,18 +477,49 @@ const views = {
   },
 
   // ---------------------------------------------------------------- profile
+  async messages() {
+    const threads = await Liwa.get("/api/v1/threads");
+    if (!threads.length) return empty(t("When you're chosen for a gig, your chat with the business opens here.", "عند اختيارك لمهمة، تُفتح محادثتك مع المشروع هنا."));
+    const pane = div("m-pane", p("muted", t("Pick a conversation.", "اختر محادثة.")));
+    const talk = async (th) => {
+      const log = div("m-log");
+      const load = async () => {
+        const r = await Liwa.get(`/api/v1/threads/${th.id}/messages?page_size=100`);
+        log.replaceChildren(...(r.items.length ? r.items.slice().reverse().map((m) => div("m-msg" + (m.sender_user_id === ME.id ? " me" : ""), user(m.body),
+          el("small", {}, dayTime(m.created_at), m.was_redacted ? t(" · contact details hidden", " · تم إخفاء معلومات الاتصال") : "")))
+          : [empty(t("Say hello and suggest a time for your story session.", "ألقِ التحية واقترح وقتاً لجلسة القصة."))]));
+        log.scrollTop = log.scrollHeight;
+      };
+      const box = el("textarea", { rows: 1, maxlength: 2000, required: true, dir: "auto", "aria-label": t("Message", "رسالة"), placeholder: t("Write a message", "اكتب رسالة") });
+      const form = el("form", { class: "m-send" }, box, el("button", { type: "submit" }, t("Send", "إرسال")));
+      box.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
+      form.addEventListener("submit", safe(async (ev) => {
+        ev.preventDefault();
+        const text = box.value.trim();
+        if (!text) return;
+        await Liwa.post(`/api/v1/threads/${th.id}/messages`, { body: text });
+        box.value = ""; await load();
+      }));
+      pane.replaceChildren(div("m-head", el("h2", {}, user(pick(th, "business_name"))), p("muted", user(pick(th, "gig_title")))), log,
+        PROFILE.is_minor ? p("y-note", t("To keep you safe, phone numbers, emails and social handles are hidden.", "حفاظاً على سلامتك، تُخفى الأرقام والبريد وحسابات التواصل.")) : null, form);
+      await load();
+      box.focus();
+    };
+    const list = threads.map((th) => el("button", { type: "button", class: "m-thread", onclick: safe(() => talk(th)) }, initials(pick(th, "business_name")),
+      el("span", { class: "m-who" }, el("strong", {}, user(pick(th, "business_name"))), el("small", {}, user(pick(th, "gig_title")))),
+      th.last_message_at ? el("small", { class: "m-when" }, day(th.last_message_at).replace(/ \d{4}$/, "")) : null));
+    const first = threads.find((th) => th.id === PENDING_THREAD) || threads[0];
+    PENDING_THREAD = null;
+    setTimeout(() => talk(first).catch(() => {}), 0);
+    return el("div", { class: "m-wrap" }, div("m-list", list), pane);
+  },
+
   async profile() {
     const g = await Liwa.get(`${C}/guardian`);
     const langs = [...new Set(["ar", "en", "hi", "ur", "fr", ...PROFILE.languages])];
-    const pic = PROFILE.avatar_url ? el("img", { class: "y-avatar big", src: PROFILE.avatar_url, alt: "" }) : div("y-avatar big", firstName().charAt(0));
-    return stack(
-      panel("", div("y-row y-me", pic,
-        div("y-grow", el("h2", {}, user(PROFILE.full_name)), p("muted", [PROFILE.institution_name, PROFILE.grade_or_year, PROFILE.home_area && label(PROFILE.home_area)].filter(Boolean).join(" · ") || t("Add your school and home area below", "أضف مدرستك ومنطقتك أدناه")),
-          PROFILE.rating_count ? p("", stars(PROFILE.rating_avg), ` ${num(PROFILE.rating_avg)} `, el("span", { class: "muted" }, t(`(ratings: ${PROFILE.rating_count})`, `(التقييمات: ${PROFILE.rating_count})`)))
-            : p("muted", t("No ratings yet. Businesses rate you after each gig.", "لا تقييمات بعد. تقيّمك المشاريع بعد كل مهمة."))),
-        filePicker(t("Change photo", "تغيير الصورة"), "image", async (up) => { await saveProfile({ avatar_url: up.url }); go("profile"); }, "secondary"))),
-      g.status === "approved" ? null : guardianPanel(g),
-      panel(t("About you", "عنك"), makeForm([
+    const pic = PROFILE.avatar_url ? el("img", { src: PROFILE.avatar_url, alt: "" }) : div("p-initial", firstName().charAt(0));
+    const photo = filePicker(t("Change photo", "تغيير الصورة"), "image", async (up) => { await saveProfile({ avatar_url: up.url }); go("profile"); }, "secondary");
+    const about = panel(t("About you", "عنك"), makeForm([
         { name: "full_name", label: t("Full name", "الاسم الكامل"), required: true, max: 200, value: PROFILE.full_name },
         { name: "education_level", label: t("Studying at", "الدراسة في"), type: "select", options: opts(["school", "university"]), value: PROFILE.education_level },
         { name: "institution_name", label: t("School or university", "اسم المدرسة أو الجامعة"), max: 200, value: PROFILE.institution_name },
@@ -466,7 +529,12 @@ const views = {
         { name: "platforms", label: t("Platforms you know", "المنصات التي تجيدها"), type: "chips", options: opts(PLATFORMS), value: PROFILE.platforms },
         { name: "languages", label: t("Languages you speak", "اللغات التي تتحدثها"), type: "chips", options: langs.map((l) => [l, label(l)]), value: PROFILE.languages },
         { name: "bio_en", label: t("Short bio", "نبذة قصيرة"), type: "textarea", max: 2000, value: PROFILE.bio_en },
-      ], t("Save profile", "حفظ الملف"), async (d) => { await saveProfile(d); flash(t("Profile saved", "تم حفظ الملف")); go("profile"); })),
+      ], t("Save profile", "حفظ الملف"), async (d) => { await saveProfile(d); flash(t("Profile saved", "تم حفظ الملف")); go("profile"); }));
+    about.id = "about";
+    return stack(
+      profileHero(pic, photo),
+      g.status === "approved" ? null : guardianPanel(g),
+      about,
       proofPanel(),
       g.status === "approved" ? guardianPanel(g) : null,
       p("muted", t("Businesses never see your date of birth, phone, email, enrolment proof or guardian's details.", "لا ترى المشاريع تاريخ ميلادك أو هاتفك أو بريدك أو إثبات القيد أو بيانات ولي أمرك.")));
@@ -595,7 +663,7 @@ function collabPanel(c) {
     c.deliverables.length ? div("", el("h3", {}, t("Your content", "محتواك")), ...c.deliverables.map((d) => div("y-item y-row", div("y-grow", ext(d.post_url, label(d.platform), "y-a"), d.caption ? p("muted", user(d.caption)) : null, d.feedback ? p("y-quote", user(d.feedback)) : null), status(d.status)))) : null,
     el("details", {}, el("summary", {}, t("Gig details", "تفاصيل المهمة")), p("", user(pick(c.gig, "brief"))), c.gig ? p("muted", c.gig.deliverables.map(needs).join(t(", ", "، "))) : null,
       c.creator_code ? p("muted", t("Your code: ", "الكود: "), el("code", { dir: "ltr" }, c.creator_code)) : null),
-    div("y-foot", c.thread_id ? el("button", { type: "button", class: "y-a y-link", onclick: () => Chat.open(c.thread_id) }, t("Message the business", "مراسلة المشروع")) : null,
+    div("y-foot", c.thread_id ? el("button", { type: "button", class: "y-a y-link", onclick: () => openThread(c.thread_id) }, t("Message the business", "مراسلة المشروع")) : null,
       c.gig ? reportButton("gig", c.gig.id) : null));
 }
 
@@ -832,9 +900,10 @@ function notice(n) {
 let CURRENT = "home", turn = 0;
 
 function paintChrome() {
+  document.getElementById("sheet-back").textContent = "← " + t("Back to the board", "العودة إلى اللوحة");
   document.documentElement.lang = LANG;
   document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
-  paintTopbar(); Chat.paint();
+  paintTopbar();
   const items = navItems().map(([key, name, group]) => el("button", { type: "button", class: "nav-item", "data-keys": group.join(" "),
     onclick: () => (location.hash === "#" + key ? go(key) : (location.hash = key)) }, navIcon(key === "gigs" ? "explore" : key), el("span", {}, name)));
   const out = el("button", { type: "button", class: "nav-item logout", onclick: () => Liwa.logout() }, navIcon("logout"), el("span", {}, t("Log out", "تسجيل الخروج")));
@@ -852,25 +921,89 @@ function markNav() {
   const group = navItems().map((n) => n[2]).find((g) => g.includes(CURRENT)) || [], tabs = document.getElementById("tabs");
   tabs.hidden = group.length < 2;
   tabs.replaceChildren(...group.map((k) => el("a", { href: "#" + k, "aria-current": k === CURRENT ? "page" : undefined }, SECTIONS[k]()[0])));
+  const sheetTabs = document.getElementById("sheet-tabs");
+  sheetTabs.hidden = group.length < 2;
+  sheetTabs.replaceChildren(...group.map((k) => el("a", { href: "#" + k, "aria-current": k === CURRENT ? "page" : undefined }, SECTIONS[k]()[0])));
   document.body.dataset.section = CURRENT;
   const [, title, sub] = SECTIONS[CURRENT]();
   document.getElementById("section-title").textContent = title;
   document.getElementById("section-sub").textContent = sub;
 }
 
+// The sections open as a sheet over the board: it unfolds from the flyer that was pressed, and folds back onto it.
+let sheetKey = null;
+const flyerBox = (key) => document.querySelector(`.board-hot[href="#${key}"]`)?.getBoundingClientRect() || null;
+const clipOf = (r) => `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round 6px)`;
+// The pose of the page when it sits exactly over the flyer that was pressed.
+const pose = (f, b) => `translate(${(f.left + f.width / 2) - (b.left + b.width / 2)}px, ${(f.top + f.height / 2) - (b.top + b.height / 2)}px) scale(${f.width / b.width}, ${f.height / b.height}) perspective(1800px) rotateY(-72deg)`;
+const LAID = "perspective(1800px) rotateY(0deg)";
+const sheetHead = (key) => {
+  const [, title, sub] = SECTIONS[key]();
+  // a scrolling tape band, a giant outlined word behind the title, then the title
+  const tape = el("div", { class: "tape", "aria-hidden": "true" }, el("div", { class: "tape-track" },
+    ...Array.from({ length: 8 }, () => [el("span", {}, title), el("i", {}, "✦")]).flat()));
+  return div("page-head", el("span", { class: "big-word", "aria-hidden": "true" }, title), tape, el("h1", {}, title), p("y-sub", sub));
+};
+const calmMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Clears the page's and the backdrop's animations, so each opening starts from a clean page.
+function clearPage(sheet) {
+  for (const n of [sheet, sheet.querySelector(".book"), sheet.querySelector(".sheet-scrim")]) n?.getAnimations().forEach((a) => a.cancel());
+}
+function openSheet(key, node) {
+  const sheet = document.getElementById("sheet"), wasOpen = !sheet.hidden;
+  sheetKey = key;
+  sheet.dataset.key = key; // each page has its own accent colour (board.css)
+  show("sheet-main", sheetHead(key), node);
+  if (wasOpen) return;
+  clearPage(sheet);
+  sheet.hidden = false;
+  if (!calmMotion()) {
+    const book = sheet.querySelector(".book"), scrim = sheet.querySelector(".sheet-scrim");
+    scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: "ease-out" });
+    const box = flyerBox(key);
+    if (box) book.animate([{ transform: pose(box, book.getBoundingClientRect()), opacity: 0.9 }, { transform: LAID, opacity: 1 }],
+      { duration: 940, easing: "cubic-bezier(.7,0,.15,1)" });
+  }
+  document.getElementById("sheet-back").focus({ preventScroll: true });
+}
+async function closeSheet() {
+  const sheet = document.getElementById("sheet");
+  if (sheet.hidden) return;
+  const key = sheetKey;
+  sheetKey = null;
+  const box = key ? flyerBox(key) : null;
+  if (box && !calmMotion()) {
+    const book = sheet.querySelector(".book"), scrim = sheet.querySelector(".sheet-scrim");
+    const back = pose(box, book.getBoundingClientRect());
+    await Promise.all([
+      scrim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 640, easing: "ease-in", fill: "forwards" }).finished,
+      book.animate([{ transform: LAID, opacity: 1 }, { transform: back, opacity: 0.9 }],
+        { duration: 640, easing: "cubic-bezier(.5,0,.75,0)", fill: "forwards" }).finished]);
+  }
+  clearPage(sheet);
+  sheet.hidden = true;
+}
+
 async function go(key) {
-  const moved = key !== CURRENT, mine = ++turn;
+  const mine = ++turn;
   CURRENT = key;
-  if (location.hash !== "#" + key) history.replaceState(null, "", "#" + key);
+  if (key === "home") { if (location.hash) history.replaceState(null, "", location.pathname); }
+  else if (location.hash !== "#" + key) history.replaceState(null, "", "#" + key);
   markNav();
-  if (moved) { document.getElementById("main").replaceChildren(p("muted", t("Loading…", "جارٍ التحميل…"))); window.scrollTo(0, 0); }
   try {
-    const node = await views[key]();
-    if (mine === turn) show("main", node);
+    if (!document.querySelector(".board")) show("main", await views.home()); // the board is always underneath
+    if (key === "home") { await closeSheet(); return; }
+    const node = await views[key]();            // the content is ready before the page starts to open
+    if (mine === turn) openSheet(key, node);
   } catch (e) {
-    if (mine === turn) show("main", panel("", empty(errorText(e), button(t("Try again", "حاول مجدداً"), () => go(key), "secondary"))));
+    if (mine === turn) openSheet(key, panel("", empty(errorText(e), button(t("Try again", "حاول مجدداً"), () => go(key), "secondary"))));
   }
 }
+document.getElementById("sheet-back").addEventListener("click", () => go("home"));
+// pressing outside the page (the dimmed board) goes back to the board, exactly as it was
+document.getElementById("sheet").addEventListener("click", (e) => { if (!e.target.closest(".book")) go("home"); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && sheetKey) go("home"); });
 
 const fromHash = () => { const k = location.hash.slice(1); return canOpen(k) ? k : "home"; };
 
@@ -880,8 +1013,8 @@ const fromHash = () => { const k = location.hash.slice(1); return canOpen(k) ? k
   PROFILE = await Liwa.get(`${C}/profile`);
   CURRENT = fromHash();
   window.addEventListener("hashchange", () => go(fromHash()));
-  setupTopbar(); Chat.setup(); paintChrome();
+  setupTopbar(); paintChrome();
   go(CURRENT);
-  Bell.count().catch(() => {}); Chat.refresh().catch(() => {});
+  Bell.count().catch(() => {});
   setInterval(() => { if (!document.hidden && byId("bell-list").hidden) Bell.count().catch(() => {}); }, 60000);
 })();

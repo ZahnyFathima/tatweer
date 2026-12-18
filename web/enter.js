@@ -1,4 +1,10 @@
 "use strict";
+// A refresh of the portal (or any visit that did not come from a card) goes back to the demo cards.
+if (location.pathname.endsWith("/creator.html")) {
+  let arrived = false;
+  try { arrived = sessionStorage.getItem("liwa-arrive") === "1"; sessionStorage.removeItem("liwa-arrive"); } catch (e) { arrived = true; }
+  if (!arrived) location.replace("/");
+}
 // Arriving from a card on the demo page: that card's colour covers the screen for a moment and then lifts away
 // (themes.css draws it), so the jump from the card to the portal looks like one movement.
 // Loaded in <head>, before the page paints.

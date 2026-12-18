@@ -7,6 +7,7 @@ const BOARD_SPOTS = () => [
   ["gigs", "spot-gigs", t("Explore", "استكشف")],           // calendar box: events, gigs, internships
   ["creators", "spot-creators", t("Creators", "المبدعون")], // "Meet the creators" photo
   ["profile", "spot-profile", t("Profile", "الملف")],      // student ambassador ID card
+  ["messages", "spot-messages", t("Messages", "الرسائل")], // the green DHAFRA sign
 ];
 
 // Dust hanging in the sunlight: a few drifting motes, placed at random.

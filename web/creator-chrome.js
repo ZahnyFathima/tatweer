@@ -20,17 +20,17 @@ function popover(trigger, panelNode, onOpen) {
 
 const byId = (id) => document.getElementById(id);
 
-// Opens whatever a notification is about: a section, or the chat window.
+// Opens whatever a notification is about: a section.
 function follow(key) {
   document.dispatchEvent(new Event("liwa:close-popovers"));
-  if (key === "messages") Chat.open(); else if (location.hash === "#" + key) go(key); else location.hash = key;
+  if (location.hash === "#" + key) go(key); else location.hash = key;
 }
 
 const Bell = {
   async count() {
     if (!ME) return;
     const r = await Liwa.get("/api/v1/me/notifications?unread_only=true&page_size=100");
-    this.show(r.items.filter((n) => n.template_key !== "message.new").length); // messages show on the chat icon
+    this.show(r.items.filter((n) => n.template_key !== "message.new").length);
   },
   show(n) {
     byId("bell-count").textContent = n > 9 ? "9+" : n || "";
@@ -70,99 +70,6 @@ function paintTopbar() {
     el("button", { type: "button", class: "y-plain", onclick: creditsDialog }, navIcon("portfolio"), t("Photo credits", "مصادر الصور")),
     el("button", { type: "button", class: "y-plain", onclick: () => Liwa.logout() }, navIcon("logout"), t("Log out", "تسجيل الخروج")));
 }
-
-// ------------------------------------------------------------------ chat window
-const Chat = {
-  threads: [], timer: null, seenKey: () => "liwa_seen_" + ME.id,
-  seen() { try { return JSON.parse(localStorage.getItem(this.seenKey())) || {}; } catch { return {}; } },
-  markSeen(th) { localStorage.setItem(this.seenKey(), JSON.stringify({ ...this.seen(), [th.id]: th.last_message_at })); },
-  isNew(th) { return !!th.last_message_at && this.seen()[th.id] !== th.last_message_at; },
-
-  setup() {
-    byId("chat-btn").prepend(navIcon("messages"));
-    byId("chat-btn").addEventListener("click", () => (byId("chat").hidden ? this.open() : this.close()));
-    byId("chat").addEventListener("keydown", (e) => { if (e.key === "Escape") this.close(); });
-    setInterval(() => { if (!document.hidden && byId("chat").hidden) this.refresh().catch(() => {}); }, 30000);
-  },
-  paint() {
-    byId("chat-btn").hidden = ME.status !== "active";
-    byId("chat-btn").setAttribute("aria-label", t("Messages", "الرسائل"));
-    byId("chat").setAttribute("aria-label", t("Messages", "الرسائل"));
-    if (!byId("chat").hidden) this.contacts();
-  },
-  async refresh() {
-    if (ME.status !== "active") return;
-    this.threads = await Liwa.get("/api/v1/threads");
-    const n = this.threads.filter((th) => this.isNew(th)).length;
-    byId("chat-count").textContent = n || "";
-  },
-  close() {
-    clearInterval(this.timer);
-    byId("chat").hidden = true;
-    byId("chat-btn").setAttribute("aria-expanded", "false");
-    byId("chat-btn").focus();
-  },
-  // Shows the contact list, or goes straight to one conversation.
-  async open(threadId) {
-    document.dispatchEvent(new Event("liwa:close-popovers"));
-    byId("chat").hidden = false;
-    byId("chat-btn").setAttribute("aria-expanded", "true");
-    await this.contacts();
-    const th = threadId && this.threads.find((x) => x.id === threadId);
-    if (th) await this.talk(th);
-  },
-  head(title, sub, back) {
-    return div("y-chat-head",
-      back ? el("button", { type: "button", class: "y-round y-back", "aria-label": t("All contacts", "كل جهات الاتصال"), onclick: () => this.contacts() }, "‹") : null,
-      div("y-grow", el("h2", {}, user(title)), sub ? el("small", {}, user(sub)) : null),
-      el("button", { type: "button", class: "y-round", "aria-label": t("Close", "إغلاق"), onclick: () => this.close() }, "×"));
-  },
-  async contacts() {
-    clearInterval(this.timer);
-    const box = byId("chat"), body = div("y-contacts", p("muted", t("Loading…", "جارٍ التحميل…")));
-    box.replaceChildren(this.head(t("Messages", "الرسائل")), body);
-    try { await this.refresh(); } catch (e) { body.replaceChildren(empty(errorText(e))); return; }
-    body.replaceChildren(...(this.threads.length ? this.threads.map((th) => el("button", { type: "button", class: "y-contact", onclick: safe(() => this.talk(th)) },
-      initials(pick(th, "business_name")),
-      el("span", { class: "y-grow" }, el("strong", {}, user(pick(th, "business_name"))), el("small", {}, user(pick(th, "gig_title")))),
-      el("span", { class: "y-when" }, th.last_message_at ? day(th.last_message_at).replace(/ \d{4}$/, "") : "", this.isNew(th) ? el("i", { class: "y-dot", role: "img", "aria-label": t("New", "جديد") }) : null)))
-      : [empty(t("When you're chosen for a gig, your chat with the business opens here.", "عند اختيارك لمهمة، تُفتح محادثتك مع المشروع هنا."))]));
-  },
-  async talk(th) {
-    clearInterval(this.timer);
-    const log = div("y-log");
-    let newest = "";
-    const load = async () => {
-      const r = await Liwa.get(`/api/v1/threads/${th.id}/messages?page_size=100`);
-      const top = r.items[0]?.id || "none";
-      if (top === newest || !log.isConnected) return;
-      newest = top;
-      if (r.items[0]) { th.last_message_at = r.items[0].created_at; this.markSeen(th); }
-      byId("chat-count").textContent = this.threads.filter((x) => this.isNew(x)).length || "";
-      log.replaceChildren(...(r.items.length ? r.items.slice().reverse().map((m) => {
-        const me = m.sender_user_id === ME.id;
-        return div("y-msg" + (me ? " me" : ""), user(m.body), el("small", {}, dayTime(m.created_at),
-          m.was_redacted ? t(" · contact details hidden", " · تم إخفاء معلومات الاتصال") : "", me ? null : " · ", me ? null : reportButton("message", m.id)));
-      }) : [empty(t("Say hello and suggest a time for your story session.", "ألقِ التحية واقترح وقتاً لجلسة القصة."))]));
-      log.scrollTop = log.scrollHeight;
-    };
-    const box = el("textarea", { rows: 1, maxlength: 2000, required: true, dir: "auto", "aria-label": t("Message", "رسالة"), placeholder: t("Write a message", "اكتب رسالة") });
-    const form = el("form", { class: "y-send" }, box, el("button", { type: "submit" }, t("Send", "إرسال")));
-    box.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
-    form.addEventListener("submit", safe(async (ev) => {
-      ev.preventDefault();
-      const text = box.value.trim();
-      if (!text) return;
-      await Liwa.post(`/api/v1/threads/${th.id}/messages`, { body: text });
-      box.value = ""; await load();
-    }));
-    byId("chat").replaceChildren(this.head(pick(th, "business_name"), pick(th, "gig_title"), true), log,
-      PROFILE.is_minor ? p("y-note", t("To keep you safe, phone numbers, emails and social handles are hidden.", "حفاظاً على سلامتك، تُخفى الأرقام والبريد وحسابات التواصل.")) : "", form);
-    await load();
-    box.focus();
-    this.timer = setInterval(() => { if (!log.isConnected) clearInterval(this.timer); else if (!document.hidden) load().catch(() => {}); }, 8000);
-  },
-};
 
 // ------------------------------------------------------------------ photo credits and reporting (from the account menu)
 // Photos from Wikimedia Commons; their licences ask for credit. [title, photographer, licence, page]

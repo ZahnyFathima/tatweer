@@ -30,14 +30,16 @@ const MORE = [
 let entering = false;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function grow(fromEl, colour) {
+  // A circle shoots out from the card and covers the whole screen (no box, nothing left in the corners).
   const r = fromEl.getBoundingClientRect(), W = innerWidth, H = innerHeight;
-  const radius = parseFloat(getComputedStyle(fromEl).borderTopLeftRadius) || 0;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const reach = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
   const cover = el("div", { class: "who-cover", "aria-hidden": "true" });
   cover.style.background = colour;
   document.body.append(cover);
-  const from = `inset(${r.top}px ${W - r.right}px ${H - r.bottom}px ${r.left}px round ${radius}px)`;
-  const anim = cover.animate([{ clipPath: from }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }],
-                             { duration: calm() ? 1 : 720, easing: "cubic-bezier(.76,0,.24,1)", fill: "forwards" });
+  const at = (rad) => `circle(${rad}px at ${cx}px ${cy}px)`;
+  const anim = cover.animate([{ clipPath: at(0) }, { clipPath: at(reach) }],
+                             { duration: calm() ? 1 : 880, easing: "cubic-bezier(.6,0,.2,1)", fill: "forwards" });
   return { done: anim.finished, undo: () => { anim.reverse(); anim.finished.then(() => cover.remove()); } };
 }
 async function enter(email, fromEl, colour) {
@@ -51,7 +53,7 @@ async function enter(email, fromEl, colour) {
     const c = COLOUR[user.role] || colour;
     if (!g) g = grow(fromEl, c);
     await g.done;
-    try { sessionStorage.setItem("liwa-enter", c); } catch (e) { /* storage blocked: the portal just opens plainly */ }
+    try { sessionStorage.setItem("liwa-enter", c); sessionStorage.setItem("liwa-arrive", "1"); } catch (e) { /* storage blocked: the portal just opens plainly */ }
     go(user);
   } catch (e) {
     g?.undo();
@@ -181,6 +183,4 @@ if (new URLSearchParams(location.search).get("scan") === "expired") {
   history.replaceState(null, "", location.pathname + location.hash);
 }
 
-// Already logged in? Go straight to the portal.
-// Only resume a session this browser actually started (an anonymous visit makes no refresh call).
-if (Liwa.hasSession()) Liwa.refresh().then((ok) => { if (ok) go(Liwa.me()); });
+// The cards always show on a visit or a refresh: the portal is opened only by choosing a card.
