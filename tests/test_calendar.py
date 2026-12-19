@@ -196,3 +196,139 @@ async def test_demo_passport_only_in_demo_mode(client, db, monkeypatch):
     monkeypatch.setattr(get_settings(), "demo_mode", True)
     r = await client.get("/demo/passport", follow_redirects=False)
     assert r.headers["location"] == "/calendar?demo=1" and visitors.PASSPORT_COOKIE in r.cookies
+
+
+async def test_app_demo_passport_gives_each_browser_its_own_stamps(client, db, monkeypatch):
+    from app.config import get_settings
+    from app.models import PassportHolder, Stamp
+    from sqlalchemy import select
+
+    ed = f.edition(db)
+    for _ in range(9):
+        _, biz = f.business(db)
+        f.stall(db, biz, ed)
+    url = f"{P}/demo/passport"
+
+    monkeypatch.setattr(get_settings(), "demo_mode", False)
+    assert (await client.post(url)).status_code == 404
+
+    monkeypatch.setattr(get_settings(), "demo_mode", True)
+    r = await client.post(url)
+    assert r.status_code == 200 and visitors.PASSPORT_COOKIE in r.cookies
+    p = r.json()
+    assert p["stamps"] == 7 and len(p["producers"]) == 7 and p["holder"]["display_name"] == "Demo visitor"
+
+    # the same browser again: its passport is kept as it is
+    assert (await client.post(url)).json()["stamps"] == 7
+    db.expire_all()
+    assert len(db.scalars(select(PassportHolder)).all()) == 1
+
+    # another browser gets a passport of its own
+    client.cookies.clear()
+    assert (await client.post(url)).json()["stamps"] == 7
+    db.expire_all()
+    assert len(db.scalars(select(PassportHolder)).all()) == 2 and len(db.scalars(select(Stamp)).all()) == 14
+
+
+async def test_app_passport_orders_and_profile(client, db, monkeypatch):
+    from app.config import get_settings
+
+    ed = f.edition(db)
+    shops = []
+    for i in range(5):
+        _, biz = f.business(db)
+        f.stall(db, biz, ed)
+        f.product(db, biz, "20.00", name_en=f"Box {i}")
+        f.product(db, biz, "35.00", name_en=f"Jar {i}")
+        shops.append(biz)
+
+    # no passport: no orders, and ordering does not create one
+    assert (await client.get(f"{P}/passport/orders")).json() == []
+    monkeypatch.setattr(get_settings(), "demo_mode", True)
+    p = (await client.post(f"{P}/demo/passport")).json()
+    assert p["holder"]["photo"] is None
+
+    # a stamp is given for a purchase: the demo passport has a collected order at every stamped shop
+    orders = (await client.get(f"{P}/passport/orders")).json()
+    assert len(orders) == 5 and all(o["status"] == "fulfilled" and o["items"] for o in orders)
+    assert {o["business_id"] for o in orders} == {p["id"] for p in p["producers"]}
+    assert len((await client.post(f"{P}/demo/passport")).json()["producers"]) == 5
+    assert len((await client.get(f"{P}/passport/orders")).json()) == 5   # not added twice
+
+    # an order placed with the passport cookie shows up under that shop
+    shop = shops[-1]
+    prod = f.product(db, shop, "12.00", name_en="Honey")
+    r = await client.post(f"{P}/businesses/{shop.id}/orders", json={
+        "customer_name": "Mariam", "customer_phone": "+971501234567",
+        "items": [{"product_id": str(prod.id), "qty": 2}], "channel": "pickup"})
+    assert r.status_code == 201
+    mine = (await client.get(f"{P}/passport/orders", params={"business_id": str(shop.id)})).json()
+    assert [o["reference"] for o in mine][0] == r.json()["reference"] and mine[0]["items"][0]["name"] == "Honey"
+
+    # profile: name, country and photo; "" removes
+    photo = "data:image/jpeg;base64,/9j/4AAQSkZJRg=="
+    r = await client.patch(f"{P}/passport/me", json={"display_name": "  Mariam   Al Mansoori ", "home_country": "ae",
+                                                     "photo": photo})
+    assert r.status_code == 200
+    h = r.json()["holder"]
+    assert h["display_name"] == "Mariam Al Mansoori" and h["home_country"] == "AE" and h["photo"] == photo
+    assert (await client.patch(f"{P}/passport/me", json={"photo": ""})).json()["holder"]["photo"] is None
+    assert (await client.get(f"{P}/passport")).json()["holder"]["display_name"] == "Mariam Al Mansoori"
+    for bad in ({"photo": "javascript:alert(1)"}, {"photo": "data:image/png;base64,***"}, {"display_name": ""},
+                {"home_country": "ARE"}):
+        assert (await client.patch(f"{P}/passport/me", json=bad)).status_code == 422
+
+    # another browser sees none of it
+    client.cookies.clear()
+    assert (await client.get(f"{P}/passport/orders")).json() == []
+
+
+async def test_each_event_sets_its_own_stamp_offers(client, db):
+    tiers(db)
+    _, biz = f.business(db)
+    plain = f.event(db, biz, title_en="Plain", base_price_aed=Decimal("100"), starts_in_days=1)
+    two = f.event(db, biz, title_en="Two offers", base_price_aed=Decimal("100"), starts_in_days=2,
+                  stamp_offers=[{"stamps": 10, "percent": 100}, {"stamps": 4, "percent": 20}])
+    far = f.event(db, biz, title_en="Far", base_price_aed=Decimal("60"), starts_in_days=3,
+                  stamp_offers=[{"stamps": 12, "percent": 100}])
+    use(client, stamped_holder(db, 6))   # Explorer: 10% by level
+
+    items = {x["title_en"]: x for x in (await client.get(f"{P}/calendar")).json()["items"]}
+    assert items["Plain"]["your_price_aed"] == "90.00" and items["Plain"]["offer"] is None   # no offers: the level's 10%
+    t = items["Two offers"]
+    assert t["your_price_aed"] == "80.00" and t["offer"] == {"stamps": 4, "percent": 20}
+    assert t["next_offer"] == {"stamps": 10, "percent": 100}
+    assert [o["stamps"] for o in t["stamp_offers"]] == [4, 10]
+    assert items["Far"]["your_price_aed"] == "60.00" and items["Far"]["offer"] is None   # not reached: full price
+
+    r = await client.post(f"{P}/events/{two.id}/bookings", json={"party_size": 2})
+    assert r.status_code == 201 and r.json()["total_aed"] == "160.00"
+
+    # with 10 stamps the ticket is free
+    use(client, stamped_holder(db, 10))
+    r = await client.post(f"{P}/events/{two.id}/bookings", json={"party_size": 1})
+    assert r.status_code == 201 and r.json()["total_aed"] == "0.00"
+    assert plain.stamp_offers is None and far.stamp_offers
+
+
+async def test_passport_account_signup_login_logout(client, db, monkeypatch):
+    from app.config import get_settings
+
+    body = {"display_name": "Sara", "email": "Sara@Example.com", "password": "dates-and-dunes", "home_country": "AE"}
+    p = (await client.post(f"{P}/passport/register", json=body))
+    assert p.status_code == 201 and p.json()["holder"]["email"] == "sara@example.com"
+    assert p.json()["holder"]["display_name"] == "Sara" and p.json()["holder"]["home_country"] == "AE"
+    assert (await client.post(f"{P}/passport/register", json=body)).json()["error"]["code"] == "EMAIL_TAKEN"
+
+    # the demo never writes onto a real account: it gets a passport of its own
+    monkeypatch.setattr(get_settings(), "demo_mode", True)
+    demo = (await client.post(f"{P}/demo/passport")).json()
+    assert demo["holder"]["email"] is None
+
+    assert (await client.post(f"{P}/passport/logout")).status_code == 204
+    client.cookies.clear()
+    bad = await client.post(f"{P}/passport/login", json={"email": "sara@example.com", "password": "wrong-password"})
+    assert bad.status_code == 401 and bad.json()["error"]["code"] == "INVALID_CREDENTIALS"
+    ok = await client.post(f"{P}/passport/login", json={"email": "SARA@example.com", "password": "dates-and-dunes"})
+    assert ok.status_code == 200 and ok.json()["holder"]["display_name"] == "Sara"
+    assert (await client.get(f"{P}/passport")).json()["holder"]["email"] == "sara@example.com"

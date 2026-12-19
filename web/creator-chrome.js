@@ -55,10 +55,15 @@ function setupTopbar() {
   byId("bell").prepend(navIcon("notifications"));
   popover(byId("bell"), byId("bell-list"), () => Bell.load());
   popover(byId("me"), byId("me-menu"));
+  // the board hides the top bar and the dock, so a log out button sits in the corner
+  const out = byId("board-logout");
+  if (out) { out.prepend(navIcon("logout")); out.onclick = () => Liwa.logout(); }
 }
 
 function paintTopbar() {
   byId("brand-sub").textContent = t("Young creators", "صنّاع المحتوى الشباب");
+  const out = byId("board-logout");
+  if (out) { out.querySelector("span").textContent = t("Log out", "تسجيل الخروج"); out.title = t("Log out", "تسجيل الخروج"); }
   byId("who").textContent = PROFILE.full_name;
   byId("me").setAttribute("aria-label", t("Your account", "حسابك"));
   byId("avatar").replaceChildren(PROFILE.avatar_url ? el("img", { src: PROFILE.avatar_url, alt: "" }) : firstName().charAt(0));

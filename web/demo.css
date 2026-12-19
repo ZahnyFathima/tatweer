@@ -1,8 +1,8 @@
 /* The demo page: the bright red first screen after the intro, with one illustrated card per account.
    Loaded after style.css on the landing page; everything is scoped to .demo-page.
-   Colours come from the illustration: red #ea1318, organiser yellow, farm green, student blue. */
+   Colours come from the illustration (the red a shade deeper): red #c90e14, organiser yellow, farm green, student blue. */
 
-.demo-page { --demo-red: #ea1318; --demo-red-deep: #b30c10; --demo-ink: #1a0d0d;
+.demo-page { --demo-red: #c90e14; --demo-red-deep: #940a0e; --demo-ink: #1a0d0d;
   --demo-font: "Bricolage Grotesque", "Fredoka", system-ui, -apple-system, "Segoe UI", sans-serif; }
 
 /* ---------- the bar, on red ---------- */
@@ -204,16 +204,17 @@
 
 .demo-page .pill-cta { white-space: nowrap; }
 
-/* ---------- intro (intro.js): the painted night, and LIWA as a constellation ---------- */
-.night { position: fixed; inset: 0; z-index: 1000; background: #000; will-change: opacity; }
-.night canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.night.sliding { background: transparent; }
-.sky-mark { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-.sky-logo { width: min(62vw, 720px, 150vh); height: auto; overflow: visible; translate: 0 -8vh; visibility: hidden;
-  filter: drop-shadow(0 0 6px rgb(220 232 255 / .55)); }
-.cs-line { fill: none; stroke: rgb(235 242 255 / .7); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; }
-.cs-star { opacity: 0; }
-/* the header logo waits, hidden, until the constellation lands on it */
+/* ---------- intro (intro.js): the man and the camel drawn in white dashes on a black screen ---------- */
+.intro { --hole: 0px; position: fixed; inset: 0; z-index: 1000; }
+/* a plain black sheet. As the pixels swirl out, a hole opens in it from the middle (--hole, set by intro.js),
+   so the red page shows through behind them. */
+.intro::before { content: ""; position: absolute; inset: 0; background: #000;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent calc(var(--hole) - 140px), #000 var(--hole));
+          mask-image: radial-gradient(circle at 50% 50%, transparent calc(var(--hole) - 140px), #000 var(--hole)); }
+.intro.opening { pointer-events: none; }
+.intro canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  filter: drop-shadow(0 0 3px rgb(255 245 230 / .55)); }
+/* the header logo stays hidden until the pixels swirl away and the page comes up */
 .intro-lock .demo-page .bar .brand, .intro-lock .bar .brand { visibility: hidden; }
 
 /* ---------- the whole landing page is red now, not only the first screen ---------- */

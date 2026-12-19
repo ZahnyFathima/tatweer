@@ -150,3 +150,31 @@ async def test_stall_qr_encodes_scan_link(client, db, market):
     body = r.json()
     assert body["scan_url"] == f"{get_settings().app_base_url}/s/{body['token']}"
 
+
+
+# ------------------------------------------------------------------ the Liwa Passport app's scanner (JSON)
+
+async def test_app_scan_stamps_with_link_or_token(client, db, market):
+    token, _ = qr.generate_token(market["stall"])
+    r = await client.post("/api/v1/public/passport/stamps", json={"code": qr.scan_url(token)})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["new"] is True and body["business_id"] == str(market["dates"].id) and body["stall_label"] == "A1"
+    assert r.headers["set-cookie"].startswith(f"{visitors.PASSPORT_COOKIE}=")
+    assert body["passport"]["stamps"] == 1 and body["passport"]["holder"]["number"]
+    assert body["passport"]["producers"][0]["stamped_at"]
+
+    # the bare token works too; the same stall again is not a second stamp
+    r = await client.post("/api/v1/public/passport/stamps", json={"code": token})
+    assert r.json()["new"] is False and "set-cookie" not in r.headers
+    db.expire_all()
+    assert len(db.scalars(select(Stamp)).all()) == 1
+
+
+async def test_app_scan_refuses_stale_or_forged_codes(client, db, market):
+    step = get_settings().qr_step_seconds
+    old, _ = qr.generate_token(market["stall"], time.time() - 3 * step)
+    for code in (old, qr.scan_url(old), "liwa:s:not-a-token", "https://example.com/hello"):
+        r = await client.post("/api/v1/public/passport/stamps", json={"code": code})
+        assert r.status_code == 400 and r.json()["error"]["code"] == "SCAN_EXPIRED"
+    assert db.scalars(select(Stamp)).all() == [] and db.scalars(select(PassportHolder)).all() == []

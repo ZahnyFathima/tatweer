@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Numeric, String, Text
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base, IdTimestampMixin
@@ -46,6 +46,9 @@ class Event(IdTimestampMixin, Base):
     accessibility_notes_en: Mapped[str | None] = mapped_column(Text)
     accessibility_notes_ar: Mapped[str | None] = mapped_column(Text)
     min_tier_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stamp_tiers.id", ondelete="SET NULL"))
+    # The host's own stamp offers: [{"stamps": 4, "percent": 20}, {"stamps": 10, "percent": 100}] (100 = free).
+    # The visitor gets the best one their stamps reach. NULL: the visitor's level discount, as before.
+    stamp_offers: Mapped[list[dict] | None] = mapped_column(JSONB)
     gives_stamp: Mapped[bool] = mapped_column(nullable=False, default=True)
     volunteer_slots: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     status: Mapped[str] = mapped_column(str_enum(EVENT_STATUSES, "status"), nullable=False, default="draft")

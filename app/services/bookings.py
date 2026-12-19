@@ -1,7 +1,8 @@
 """Visitors' side of year-round events: the calendar at their own price, booking, tickets, cancelling.
 
-The price depends on the visitor's stamp level (concept §06): stamps are never spent, the total decides the
-level, and the level's discount applies to every ticket. Some events are kept for higher levels
+The price depends on the visitor's stamps (concept §06): stamps are never spent. An event can set its own stamp
+offers (e.g. 4 stamps for 20% off, 10 stamps for a free ticket) and the visitor gets the best one they reach; an event
+without offers takes the discount of the visitor's level. Some events are kept for higher levels
 (`min_tier_id`, e.g. early booking for Friend of Liwa). The host checks the ticket code on arrival
 (services/events.check_in), which counts as a return visit and adds a stamp."""
 
@@ -28,6 +29,24 @@ def price_for(base: Decimal, discount: Decimal) -> Decimal:
     return money(base * (100 - discount) / 100)
 
 
+def _offers(e: Event) -> list[dict[str, int]] | None:
+    if e.stamp_offers is None:
+        return None
+    return sorted(({"stamps": int(o["stamps"]), "percent": int(o["percent"])} for o in e.stamp_offers),
+                  key=lambda o: o["stamps"])
+
+
+def discount_for(e: Event, stamps: int, level_discount: Decimal) -> tuple[Decimal, dict | None, dict | None]:
+    """(discount, the offer it comes from, the next better offer) for a visitor with `stamps` stamps."""
+    offers = _offers(e)
+    if offers is None:
+        return level_discount, None, None
+    reached = [o for o in offers if o["stamps"] <= stamps]
+    best = max(reached, key=lambda o: o["percent"]) if reached else None
+    ahead = [o for o in offers if o["stamps"] > stamps and o["percent"] > (best["percent"] if best else 0)]
+    return Decimal(best["percent"] if best else 0), best, (ahead[0] if ahead else None)
+
+
 def seats_taken(db: Session, event_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
     if not event_ids:
         return {}
@@ -47,6 +66,7 @@ def _bookable_stmt():
 def _event_card(e: Event, b: BusinessProfile, *, taken: int, discount: Decimal, stamps: int,
                 tiers: dict[uuid.UUID, StampTier], mine: Booking | None, followed: set[uuid.UUID]) -> dict[str, Any]:
     min_tier = tiers.get(e.min_tier_id) if e.min_tier_id else None
+    discount, offer, next_offer = discount_for(e, stamps, discount)
     return {
         "id": e.id, "title_en": e.title_en, "title_ar": e.title_ar, "description_en": e.description_en,
         "description_ar": e.description_ar, "type": e.type, "interests": e.interests, "area": e.area,
@@ -60,6 +80,9 @@ def _event_card(e: Event, b: BusinessProfile, *, taken: int, discount: Decimal, 
         "base_price_aed": money(e.base_price_aed),
         "discount_percent": discount,
         "your_price_aed": price_for(e.base_price_aed, discount),
+        "stamp_offers": _offers(e),
+        "offer": offer,              # the stamp offer this price comes from
+        "next_offer": next_offer,    # the next better one, with more stamps
         "capacity": e.capacity,
         "seats_left": max(e.capacity - taken, 0),
         "min_tier": visitors.tier_out(min_tier),
@@ -156,7 +179,7 @@ def book(db: Session, holder: PassportHolder, event_id: uuid.UUID, party_size: i
     left = e.capacity - seats_taken(db, [e.id]).get(e.id, 0)
     if party_size > left:
         raise ApiError(409, "EVENT_FULL", left=max(left, 0))
-    discount = tier.discount_percent if tier else Decimal("0")
+    discount, _, _ = discount_for(e, stamps, tier.discount_percent if tier else Decimal("0"))
     unit = price_for(e.base_price_aed, discount)
     if name:
         holder.display_name = name.strip()

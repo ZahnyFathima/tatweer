@@ -144,6 +144,10 @@ def passport(db: Session, holder: PassportHolder | None) -> dict[str, Any]:
     ids = [b.id for b, _, _ in rows]
     latest = _latest_posts(db, ids)
     return {
+        # For the Liwa Passport app's data page: a stable passport number derived from the holder's id.
+        "holder": {"display_name": holder.display_name, "number": str(holder.id.int)[:10],
+                   "issued_at": holder.created_at, "home_country": holder.home_country, "photo": holder.photo,
+                   "email": holder.email},
         "stamps": stamps,
         "tier": tier_out(tier),
         "next_tier": tier_out(next_tier),

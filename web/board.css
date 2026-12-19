@@ -138,6 +138,14 @@ body.youth[data-section="home"] .topbar { background: linear-gradient(rgba(10,6,
   color: #fff8ea; background: rgba(20,12,4,.32); border: 1px solid rgba(255,235,200,.28); font-size: 17px; line-height: 1; transition: background .2s ease; }
 .back-arrow:hover, .back-arrow:focus-visible { background: rgba(20,12,4,.6); outline: none; }
 [dir=rtl] .back-arrow { transform: scaleX(-1); }
+/* log out: same glass pill as the back arrow, in the other top corner */
+body.portal .board-logout { position: fixed; top: 14px; right: 14px; z-index: 60; box-shadow: none; margin: 0; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px 0 11px;
+  border-radius: 999px; color: #fff8ea; background: rgba(20,12,4,.32); border: 1px solid rgba(255,235,200,.28); font: 600 13px/1 Inter, system-ui, sans-serif;
+  letter-spacing: .01em; cursor: pointer; transition: background .2s ease; }
+body.portal .board-logout svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+body.portal .board-logout:hover, body.portal .board-logout:focus-visible { background: rgba(20,12,4,.6); outline: none; transform: none; box-shadow: none; filter: none; }
+[dir=rtl] body.portal .board-logout { right: auto; left: 14px; }
+[dir=rtl] .board-logout svg { transform: scaleX(-1); }
 /* ---------- the section: a book page that flips open over the board, sized to the screen (not full screen) ---------- */
 .sheet { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center;
   padding: clamp(.8rem, 2.5vh, 1.8rem) clamp(.8rem, 3vw, 2rem); box-sizing: border-box; }
@@ -371,3 +379,4 @@ body.youth .topbar, body.youth .topbar * { display: none !important; }
 .sheet button:active { transform: translate(2px, 2px) scale(.98); box-shadow: 1px 1px 0 #1d1a16 !important; }
 .sheet .y-card:hover { transform: translateY(-3px) rotate(0deg); box-shadow: 9px 9px 0 #1d1a16; }
 @media (prefers-reduced-motion: reduce) { .sheet .sheet-main > *, .sheet .tape-track, .sheet .page-head::after { animation: none !important; } }
+.portal .brand-mark .portal-logo { display: block; height: 38px; width: auto; }

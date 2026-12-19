@@ -501,7 +501,7 @@ const views = {
         box.value = ""; await load();
       }));
       pane.replaceChildren(div("m-head", el("h2", {}, user(pick(th, "business_name"))), p("muted", user(pick(th, "gig_title")))), log,
-        PROFILE.is_minor ? p("y-note", t("To keep you safe, phone numbers, emails and social handles are hidden.", "حفاظاً على سلامتك، تُخفى الأرقام والبريد وحسابات التواصل.")) : null, form);
+        PROFILE.is_minor ? p("y-note", t("To keep you safe, phone numbers, emails and social handles are hidden.", "حفاظاً على سلامتك، تُخفى الأرقام والبريد وحسابات التواصل.")) : "", form); // replaceChildren would print a null as "null"
       await load();
       box.focus();
     };
@@ -900,7 +900,7 @@ function notice(n) {
 let CURRENT = "home", turn = 0;
 
 function paintChrome() {
-  document.getElementById("sheet-back").textContent = "← " + t("Back to the board", "العودة إلى اللوحة");
+  document.getElementById("sheet-back").textContent = "✕ " + t("Close", "إغلاق");
   document.documentElement.lang = LANG;
   document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
   paintTopbar();
@@ -938,11 +938,12 @@ const clipOf = (r) => `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight 
 const pose = (f, b) => `translate(${(f.left + f.width / 2) - (b.left + b.width / 2)}px, ${(f.top + f.height / 2) - (b.top + b.height / 2)}px) scale(${f.width / b.width}, ${f.height / b.height}) perspective(1800px) rotateY(-72deg)`;
 const LAID = "perspective(1800px) rotateY(0deg)";
 const sheetHead = (key) => {
-  const [, title, sub] = SECTIONS[key]();
-  // a scrolling tape band, a giant outlined word behind the title, then the title
-  const tape = el("div", { class: "tape", "aria-hidden": "true" }, el("div", { class: "tape-track" },
-    ...Array.from({ length: 8 }, () => [el("span", {}, title), el("i", {}, "✦")]).flat()));
-  return div("page-head", el("span", { class: "big-word", "aria-hidden": "true" }, title), tape, el("h1", {}, title), p("y-sub", sub));
+  const [tab, title, sub] = SECTIONS[key]();
+  // a 2000s address bar with the page's "path", then the title
+  const path = "C:\\Dhafra\\Students\\" + (title === tab ? title : `${title}\\${tab}`).replace(/\s+/g, "_");
+  const address = el("div", { class: "win-addr", "aria-hidden": "true" }, el("span", { class: "win-addr-label" }, t("Address", "العنوان")),
+    el("span", { class: "win-addr-path", dir: "ltr" }, path), el("span", { class: "win-addr-go" }, t("Go", "اذهب")));
+  return div("page-head", address, el("h1", {}, title), p("y-sub", sub));
 };
 const calmMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -958,6 +959,7 @@ function openSheet(key, node) {
   if (wasOpen) return;
   clearPage(sheet);
   sheet.hidden = false;
+  document.body.classList.add("pop-open");
   if (!calmMotion()) {
     const book = sheet.querySelector(".book"), scrim = sheet.querySelector(".sheet-scrim");
     scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: "ease-out" });
@@ -983,6 +985,7 @@ async function closeSheet() {
   }
   clearPage(sheet);
   sheet.hidden = true;
+  document.body.classList.remove("pop-open"); // ctrl.css: the pop-up theme only applies while a page is open
 }
 
 async function go(key) {

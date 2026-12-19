@@ -227,8 +227,24 @@ STUDENTS = [
      ["editing"], ["youtube"]),
 ]
 
-TIERS = [("Visitor", "زائر", 1, 0), ("Explorer", "مستكشف", 5, 10), ("Friend of Liwa", "صديق ليوا", 10, 25),
-         ("Liwa Ambassador", "سفير ليوا", 20, 40)]
+# Every level adds 5% off event bookings: 4 stamps 10%, 7 stamps 15%, 10 stamps 20%, 15 stamps 25%.
+TIERS = [("Visitor", "زائر", 1, 0), ("Explorer", "مستكشف", 4, 10), ("Friend of Liwa", "صديق ليوا", 7, 15),
+         ("Liwa Ambassador", "سفير ليوا", 10, 20), ("Keeper of Liwa", "حارس ليوا", 15, 25)]
+
+
+# Each host sets its own stamp offers on an event (percent 100 = a free ticket), so prices differ from event to event.
+EVENT_OFFERS: dict[str, list[dict[str, int]]] = {
+    "Festival week farm visit": [{"stamps": 4, "percent": 15}],
+    "Liwa sunrise dunes tour": [{"stamps": 7, "percent": 25}],
+    "Cooking with an Emirati family": [{"stamps": 4, "percent": 30}],
+    "Falconry morning": [{"stamps": 10, "percent": 20}],
+    "Salt flats birdwatching": [{"stamps": 10, "percent": 100}],
+    "Sadu weaving workshop": [{"stamps": 4, "percent": 20}],
+    "Pottery for families": [{"stamps": 5, "percent": 35}],
+    "Pearl diving heritage evening": [{"stamps": 7, "percent": 100}],
+    "Summer rutab harvest day": [{"stamps": 4, "percent": 15}, {"stamps": 10, "percent": 100}],
+    "Autumn photography walk": [{"stamps": 12, "percent": 100}],
+}
 
 
 def dob_for(age: int) -> date:
@@ -729,6 +745,29 @@ def seed_youth(db, S, businesses) -> None:
     db.add_all([harvest, guide, sadu_mkt, hosting])
     db.flush()
 
+    # More for the main demo farm: 3 gigs in all and 2 finished collaborations.
+    for ten, tar, semail, gstatus, cstatus, days_ago in [
+        ("Fresh herbs garden tour", "جولة في حديقة الأعشاب", "stu09@liwa.test", "completed", "approved", 25),
+        ("Farm breakfast reel", "ريل فطور المزرعة", "", "open", None, 0),
+    ]:
+        g = Gig(business_id=farm.id, title_en=ten, title_ar=tar, brief_en=f"Tell the story of {farm.name_en}.",
+                brief_ar=f"احكِ قصة {farm.name_ar}.", deliverables=_gig_deliverables(ten), skills_needed=_gig_skills(ten),
+                fee_aed=Decimal("350"), commission_percent=Decimal("8"), status=gstatus,
+                deadline=NOW + timedelta(days=21), requires_story_session=True)
+        db.add(g)
+        db.flush()
+        if not semail:
+            continue
+        s = S[semail]
+        db.add(GigApplication(gig_id=g.id, student_id=s.id, initiated_by="business", message="Happy to film this!", status="accepted"))
+        c = Collaboration(gig_id=g.id, business_id=farm.id, student_id=s.id, status=cstatus, approved_at=NOW - timedelta(days=days_ago))
+        db.add(c)
+        db.flush()
+        db.add(CreatorCode(code=make_code_string(s, farm), student_id=s.id, business_id=farm.id, collaboration_id=c.id,
+                           commission_percent=g.commission_percent))
+        db.add(MessageThread(collaboration_id=c.id, business_user_id=farm.user_id, student_user_id=s.user_id))
+    db.flush()
+
     # Sara (16, Liwa) is interning now: some hours verified, the latest waiting for the farm.
     sara = InternshipPlacement(internship_id=harvest.id, student_id=S["minor@liwa.test"].id, status="active",
                                message="My grandmother grew dates. I'd love to record how we harvest.",
@@ -795,26 +834,19 @@ def seed_calendar(db, businesses, cur_stalls) -> None:
                   area=b.area, location_text=b.address_text, lat=b.lat, lng=b.lng, starts_at=start,
                   ends_at=start + timedelta(hours=hours_long), duration_minutes=int(hours_long * 60), capacity=capacity,
                   base_price_aed=Decimal(price), family_friendly=family, min_age=min_age, gives_stamp=True,
-                  min_tier_id=tiers[min_tier].id if min_tier else None, volunteer_slots=2, status="published",
+                  min_tier_id=tiers[min_tier].id if min_tier else None, stamp_offers=EVENT_OFFERS.get(ten),
+                  volunteer_slots=2, status="published",
                   approved_by=org.id)
         db.add(e)
         return e
 
-    ev(0, "Breakfast and a date-farm walk", "فطور وجولة في مزرعة النخيل", "farm_visit", ["farms_food", "family"], 9, 8, 2.5,
-       65, 24, "Gahwa, fresh rutab and khameer bread under the palms, then a walk through the farm with the family "
-       "who planted it.")
-    ev(3, "Sunset desert heritage tour", "جولة تراثية عند الغروب", "tour", ["desert_nature", "heritage"], 12, 16, 3,
-       140, 16, "Drive into the Liwa dunes with a local guide, hear how families crossed them, and watch the sun set.",
-       min_age=6)
+    # One of each kind of outing: the calendar above already has a farm visit, a desert tour, a Sadu workshop and a
+    # date harvest, so these add only new kinds.
     ev(2, "Cooking with an Emirati family", "الطبخ مع عائلة إماراتية", "workshop", ["farms_food", "family"], 26, 17, 3,
        110, 12, "Cook harees and luqaimat with Umm Saif in her kitchen, then eat together.")
     ev(3, "Falconry morning", "صباح الصقارة", "heritage_site", ["heritage", "adventure"], 38, 7, 2.5, 180, 10,
-       "A morning with a falconer and his birds. Kept for Friend of Liwa passport holders and above.",
-       min_tier="Friend of Liwa")
-    ev(1, "Sadu weaving for beginners", "السدو للمبتدئين", "workshop", ["crafts", "heritage"], 75, 10, 3, 85, 14,
-       "Learn the first Sadu patterns on a small loom with the women of Bait Al Sadu.")
-    ev(0, "Date harvest day", "يوم حصاد التمر", "harvest", ["farms_food", "family"], 230, 7, 4, 40, 40,
-       "Pick, sort and taste the new season's dates. Children welcome.")
+       "A morning with a falconer and his birds. Kept for Liwa Ambassador passport holders and above.",
+       min_tier="Liwa Ambassador")
     ev(4, "Autumn photography walk", "جولة تصوير خريفية", "tour", ["desert_nature"], 290, 16, 2.5, 75, 15,
        "Golden-hour photography across the salt flats, with tips from a local student creator.", family=False, min_age=12)
     db.flush()

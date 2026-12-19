@@ -298,6 +298,23 @@ class _EventFields(In):
         return None if v == "" else v
 
 
+class StampOffer(In):
+    """With `stamps` stamps or more, `percent` off this event's ticket (100: a free ticket)."""
+    stamps: int = Field(ge=1, le=1000)
+    percent: int = Field(ge=1, le=100)
+
+
+def _offers_ok(v: list[StampOffer] | None) -> list[StampOffer] | None:
+    if v is None:
+        return None
+    if len({o.stamps for o in v}) != len(v):
+        raise ValueError("one offer per number of stamps")
+    return sorted(v, key=lambda o: o.stamps)
+
+
+StampOffers = Annotated[list[StampOffer] | None, Field(default=None, max_length=5), AfterValidator(_offers_ok)]
+
+
 class EventIn(_EventFields):
     type: Literal[EVENT_TYPES]  # type: ignore[valid-type]
     interests: list[Literal[INTERESTS]] = Field(default_factory=list, max_length=len(INTERESTS))  # type: ignore[valid-type]
@@ -313,6 +330,7 @@ class EventIn(_EventFields):
     family_friendly: bool = False
     min_age: int | None = Field(default=None, ge=0, le=99)
     min_tier_id: uuid.UUID | None = None
+    stamp_offers: StampOffers = None
     gives_stamp: bool = True
     volunteer_slots: int = Field(default=0, ge=0, le=500)
 
@@ -342,6 +360,7 @@ class EventPatch(_EventFields):
     family_friendly: bool | None = None
     min_age: int | None = Field(default=None, ge=0, le=99)
     min_tier_id: uuid.UUID | None = None
+    stamp_offers: StampOffers = None
     gives_stamp: bool | None = None
     volunteer_slots: int | None = Field(default=None, ge=0, le=500)
     status: Literal["cancelled", "completed"] | None = None

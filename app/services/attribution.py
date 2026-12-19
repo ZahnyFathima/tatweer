@@ -124,7 +124,7 @@ def active_business_or_404(db: Session, business_id: uuid.UUID) -> BusinessProfi
 
 def create_order(db: Session, business_id: uuid.UUID, customer_name: str, customer_phone: str,
                  items: list[dict[str, Any]], channel: str, body_code: str | None,
-                 cookie_code: str | None) -> tuple[Order, str | None]:
+                 cookie_code: str | None, passport_holder_id: uuid.UUID | None = None) -> tuple[Order, str | None]:
     business = active_business_or_404(db, business_id)
 
     # Merge duplicate lines; prices always come from the database, never the client.
@@ -161,7 +161,8 @@ def create_order(db: Session, business_id: uuid.UUID, customer_name: str, custom
 
     order = Order(business_id=business.id, customer_name=customer_name, customer_phone=customer_phone,
                   items=order_items, total_aed=money(total), creator_code_id=code_obj.id if code_obj else None,
-                  commission_percent=code_obj.commission_percent if code_obj else None, channel=channel, status="pending", reference=_new_reference(db))
+                  commission_percent=code_obj.commission_percent if code_obj else None, channel=channel, status="pending", reference=_new_reference(db),
+                  passport_holder_id=passport_holder_id)
     db.add(order)
     db.flush()
     notify_user(db, business.user_id, "order.new", order_id=str(order.id), reference=order.reference)

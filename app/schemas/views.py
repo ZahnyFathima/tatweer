@@ -163,6 +163,7 @@ class EventOut(_Out):
     accessibility_notes_en: str | None
     accessibility_notes_ar: str | None
     min_tier_id: uuid.UUID | None
+    stamp_offers: list[dict] | None = None
     gives_stamp: bool
     volunteer_slots: int
     status: str

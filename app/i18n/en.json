@@ -70,5 +70,6 @@
   "ALREADY_BOOKED": "You already have a ticket for this event.",
   "CAPACITY_BELOW_BOOKED": "Capacity can't be lower than the {booked} places already booked.",
   "DAILY_HOURS_EXCEEDED": "You can log at most {max} hours for one day (already logged that day: {logged}).",
-  "EVENT_IN_PAST": "This event has already started, so it can't be published. Change its date first."
+  "EVENT_IN_PAST": "This event has already started, so it can't be published. Change its date first.",
+  "SCAN_EXPIRED": "That stall QR code has expired or is not valid. Scan the code on the stall's screen again."
 }

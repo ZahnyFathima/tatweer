@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base, IdTimestampMixin
@@ -16,6 +16,11 @@ class PassportHolder(IdTimestampMixin, Base):
 
     display_name: Mapped[str] = mapped_column(String(100), nullable=False)
     home_country: Mapped[str | None] = mapped_column(String(2))
+    # A small JPEG/PNG/WebP data URL the app resizes before sending (see PHOTO_MAX_CHARS in the public router).
+    photo: Mapped[str | None] = mapped_column(Text)
+    # Set when the visitor makes an account in the app (lower-cased, unique); empty for a cookie-only passport.
+    email: Mapped[str | None] = mapped_column(String(254), unique=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255))
 
 
 class Stamp(IdTimestampMixin, Base):
